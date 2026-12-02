@@ -1464,7 +1464,12 @@ function updateTransform(){
     tg.setAttribute('transform',`translate(${view.tx},${view.ty}) scale(${s})`);
     if(ui.poly)polyPreview();
   }
-  svg.querySelectorAll('.rlab').forEach(t=>t.setAttribute('stroke-width',(3/s).toFixed(3)));
+  // Rumsnamnens kontur (halo) ska vara 3 px på skärmen oavsett zoom. Regeln
+  // "#overlay text{stroke-width:3px}" i stilmallen vinner över ett vanligt
+  // attribut, och rumsnamnen ligger i den skalade gruppen #wg – konturen
+  // växte därför med zoomen och täckte texten (grå klump). Inline-stil
+  // vinner över stilmallen.
+  svg.querySelectorAll('.rlab').forEach(t=>t.style.strokeWidth=(3/s).toFixed(3)+'px');
   svg.querySelectorAll('[data-comp]').forEach(g=>{
     const r=findComp(g.dataset.comp);if(!r)return;
     const p=w2s(r.comp.x*ref.w,r.comp.y*ref.h);
