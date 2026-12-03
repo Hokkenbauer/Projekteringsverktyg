@@ -1,0 +1,22 @@
+Projekteringsverktyget – reseläge (utan internet)
+=================================================
+
+Tillfällig lösning för att arbeta i ett projekt utan internet. Inte en bestående lösning.
+
+FÖRE RESAN (med internet)
+1. Packa upp hela mappen till C:\PVResa (en sökväg UTAN å, ä, ö och mellanslag – databasen klarar inte alltid sådana).
+2. Dubbelklicka på Starta.bat. Första gången skapas databasen (tar en halv minut). Webbläsaren öppnar verktyget.
+3. Skriv ditt namn uppe till höger. Första användaren blir ägare och Admin.
+4. Läs in projektexporten (zip) från det vanliga verktyget som nytt projekt.
+5. Kontrollera att projektet ser rätt ut. Stäng fönstret med den svarta rutan när du är klar.
+
+PÅ RESAN
+- Dubbelklicka på Starta.bat och arbeta som vanligt. Allt sparas på datorn, i mappen data.
+- Stäng den svarta rutan när du är klar. Om datorn stängs av ändå: kör Stoppa.bat nästa gång innan Starta.bat.
+
+EFTER RESAN (med internet)
+1. Starta reseläget och exportera projektet (Översikt → Exportera projekt).
+2. Läs in exporten i det vanliga verktyget som NYTT projekt. Kontrollera och arkivera sedan det gamla.
+
+Fungerar inte utan internet: Microsofts inloggning och gästinbjudningar (behövs inte här),
+PDF-export i Ritbordet (laddar ett bibliotek från nätet). Typsnittet blir ett annat än vanligt.
