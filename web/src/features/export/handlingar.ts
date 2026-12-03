@@ -96,7 +96,7 @@ const LISTOR: [string, keyof typeof MAPP][] = [
   ["egenkontroll", "driftsattning"], ["anmarkningar", "driftsattning"], ["iplista", "driftsattning"], ["matplan", "driftsattning"],
   ["byggvarubedomning", "miljo"], ["sundahus", "miljo"],
   ["kravstallning", "krav"],
-  ["kalkylmangder", "stod"], ["ata", "stod"], ["kontaktlista", "stod"],
+  ["kalkylmangder", "stod"], ["ata", "stod"], ["fragasvar", "stod"], ["kontaktlista", "stod"],
   ["signaturlista", "dokumentation"], ["anlaggningsinstallningar", "dokumentation"],
 ];
 

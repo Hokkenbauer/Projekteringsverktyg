@@ -367,6 +367,26 @@ public static class Listdefinitioner
                 new("datum", "Datum", "datum"),
             ]),
 
+        // Fråga/Svar (Stöd/Övrigt): frågor till och från andra parter i projektet, med svar. Ersätter externa
+        // fråga/svar-dokument. Exporteras till Excel och skrivs ut till PDF som övriga listor.
+        new("fragasvar", "Fråga/Svar", "Projektering",
+            "Frågor till och från andra parter i projektet (beställare, TE, VE, RE, EE m.fl.) och svaren på dem. Varje fråga får ett fast nummer (FS001, FS002 …) som aldrig ändras. Exportera till Excel eller skriv ut till PDF.",
+            Kopplad: false,
+            Kolumner:
+            [
+                new("nr", "Nr", "nummer", Standard: "FS{0:000}", Mono: true, Bredd: 70),
+                new("datum", "Datum", "datum"),
+                new("fran", "Från", Bredd: 140),
+                new("till", "Till", Bredd: 140),
+                new("referens", "Referens (handling)", Bredd: 150),
+                new("fraga", "Fråga", Bredd: 320, Fyll: true),
+                new("svarSenast", "Svar senast", "datum"),
+                new("svar", "Svar", Bredd: 320),
+                new("besvaradAv", "Besvarad av", Bredd: 130),
+                new("svarsdatum", "Svarsdatum", "datum"),
+                new("status", "Status", "val", ["Öppen", "Besvarad", "Stängd"], Standard: "Öppen", Bredd: 100),
+            ]),
+
         // Kontaktlista (Stöd/Övrigt): personer man behöver nå i projektet. Skrivs bara ut som helhet, som PDF.
         new("kontaktlista", "Kontaktlista", "Projektering",
             "Personer du behöver ha kontakt med i projektet. Fyll i namn, telefon, e-post, företag och ansvarsområde. Listan skrivs ut som helhet till PDF.",
