@@ -167,6 +167,10 @@ type Props = {
   onAndraKomponent?: (k: Komponent, falt: keyof Komponent & string, varde: string) => void;
 };
 
+const FS_NYCKEL = "pv-fragasvar-filter";
+/** Fråga/Svar: värdena är statusarna i listdefinitionen (Listdefinitioner.cs). */
+const FS_FILTER: [string, string][] = [["ejStangda", "Ej stängda"], ["Öppen", "Öppna"], ["Under utredning", "Under utredning"], ["Besvarad", "Besvarade"], ["Stängd", "Stängda"], ["alla", "Alla"]];
+
 export function ListVy({ def, grupp, rader, komponenter, projekt, blinkar, lasläge, onAndra, onNy, onTaBort, onExcel, onFlik, inbaddad, utanUtskrift, onInfo, fokusId, kataloger, forslagExtra, extraKnappar, onFlytta, onAndraKomponent }: Props) {
   const visade = useMemo(() => byggRader(def, rader ?? [], komponenter), [def, rader, komponenter]);
   // Anmärkningsbilagan: bara ikryssade rader skrivs ut (inga ikryssade = alla).
@@ -174,6 +178,11 @@ export function ListVy({ def, grupp, rader, komponenter, projekt, blinkar, lasl�
   // ÄTA-listan: ikryssade rader (Styckvis) styr både hela listan och "Skriv ut styckvis" (inga ikryssade = alla).
   const ata = def.id === "ata";
   const [markerade, setMarkerade] = useState<string[]>([]);
+  // Fråga/Svar: snabbfilter på Status (som Visa i Att göra). Valet sparas per webbläsare.
+  const fragasvar = def.id === "fragasvar";
+  const [fsFilter, setFsFilter] = useState<string>(() => { try { return localStorage.getItem(FS_NYCKEL) ?? "ejStangda"; } catch { return "ejStangda"; } });
+  const valjFsFilter = (v: string) => { setFsFilter(v); try { localStorage.setItem(FS_NYCKEL, v); } catch { /* bara bekvämlighet */ } };
+  const fsVisa = fragasvar && fsFilter !== "alla" ? (r: VisadRad) => fsFilter === "ejStangda" ? (r.status ?? "") !== "Stängd" : (r.status ?? "") === fsFilter : undefined;
 
   const kopplingsForslag = (signaltyp: string | null | undefined) => komponenter
     .filter((k) => !signaltyp || k.signaltyp.toLowerCase().includes(signaltyp.toLowerCase()))
@@ -252,7 +261,7 @@ export function ListVy({ def, grupp, rader, komponenter, projekt, blinkar, lasl�
 
   // Alla listor har löpnummer. Har listan ett eget (t.ex. Pos.) visas inte DataGridens Nr.
   const egetLopnr = def.kolumner.some((k) => k.typ === "lopnr");
-  const utskrift = () => skrivUtBlock(listDokument(def, (valForUtskrift || ata) && markerade.length ? visade.filter((r) => markerade.includes(r.id)) : visade, projekt));
+  const utskrift = () => skrivUtBlock(listDokument(def, (valForUtskrift || ata) && markerade.length ? visade.filter((r) => markerade.includes(r.id)) : fsVisa ? visade.filter(fsVisa) : visade, projekt));
   const tomText = def.kopplad
     ? komponenter.length === 0
       ? "Inga komponenter i projektet än. Lägg till dem under Komponenter."
@@ -297,6 +306,17 @@ export function ListVy({ def, grupp, rader, komponenter, projekt, blinkar, lasl�
           tomText={tomText}
           onInfo={def.kopplad && onInfo ? (r) => onInfo(r.id) : undefined}
           fokusId={fokusId}
+          filtrera={fsVisa}
+          verktyg={fragasvar ? (
+            <label className="attgora-filter">
+              <span>Visa</span>
+              <select value={fsFilter} onChange={(e) => valjFsFilter(e.target.value)} aria-label="Visa frågor">
+                {FS_FILTER.map(([v, namn]) => (
+                  <option key={v} value={v}>{namn} ({visade.filter((r) => v === "alla" || (v === "ejStangda" ? (r.status ?? "") !== "Stängd" : (r.status ?? "") === v)).length})</option>
+                ))}
+              </select>
+            </label>
+          ) : undefined}
           markeraRubrik={valForUtskrift ? "För utskrift" : ata ? "Styckvis" : undefined}
           onMarkerade={valForUtskrift || ata ? setMarkerade : undefined}
           cellKlass={(r, nyckel) => {

@@ -370,7 +370,7 @@ public static class Listdefinitioner
         // Fråga/Svar (Stöd/Övrigt): frågor till och från andra parter i projektet, med svar. Ersätter externa
         // fråga/svar-dokument. Exporteras till Excel och skrivs ut till PDF som övriga listor.
         new("fragasvar", "Fråga/Svar", "Projektering",
-            "Frågor till och från andra parter i projektet (beställare, TE, VE, RE, EE m.fl.) och svaren på dem. Varje fråga får ett fast nummer (FS001, FS002 …) som aldrig ändras. Exportera till Excel eller skriv ut till PDF.",
+            "Frågor till och från andra parter i projektet (beställare, TE, VE, RE, EE m.fl.) och svaren på dem. Bara frågor till andra discipliner – interna frågor hör hemma i Att göra → Lista. Varje fråga får ett fast nummer (FS001, FS002 …) som aldrig ändras. Med Visa väljer du vilka statusar som syns (Öppen, Under utredning, Besvarad, Stängd); utskriften tar med det som visas. Klicka på en kolumnrubrik för att sortera.",
             Kopplad: false,
             Kolumner:
             [
@@ -384,7 +384,7 @@ public static class Listdefinitioner
                 new("svar", "Svar", Bredd: 320),
                 new("besvaradAv", "Besvarad av", Bredd: 130),
                 new("svarsdatum", "Svarsdatum", "datum"),
-                new("status", "Status", "val", ["Öppen", "Besvarad", "Stängd"], Standard: "Öppen", Bredd: 100),
+                new("status", "Status", "val", ["Öppen", "Under utredning", "Besvarad", "Stängd"], Standard: "Öppen", Bredd: 120),
             ]),
 
         // Kontaktlista (Stöd/Övrigt): personer man behöver nå i projektet. Skrivs bara ut som helhet, som PDF.
