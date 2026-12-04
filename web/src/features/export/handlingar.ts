@@ -119,7 +119,7 @@ export async function hamtaUnderlag(projektId: string): Promise<Underlag> {
       try { return { kategorier: [], ...JSON.parse(k.data || "{}") } as TekniskKatalog; } catch { return { kategorier: [] } as TekniskKatalog; }
     }).catch(() => ({ kategorier: [] }) as TekniskKatalog),
   ]);
-  const listIds = [...LISTOR.map(([id]) => id), "modbusrtu", "forhinder", "hinder", "risk-projektering", "risk-produktion",
+  const listIds = [...LISTOR.map(([id]) => id), "modbusrtu", "bestallning", "forhinder", "hinder", "risk-projektering", "risk-produktion",
     ...skap.map((s) => `kraft-${s.id}`), ...[...kontroller, ...pek].map((k) => `kontroll-${k.id}`)];
   const [listor, texter] = await Promise.all([
     Promise.all(listIds.map(async (id) => [id, await api<ListRad[]>(`${P}/listor/${id}`).catch(() => [] as ListRad[])] as const)),
@@ -307,7 +307,7 @@ export function handlingar(u: Underlag): Handling[] {
       ];
     },
   });
-  const best = bestallningsRader(u.komponenter, u.skap, rader("modbusrtu")).rader;
+  const best = bestallningsRader(u.komponenter, u.skap, rader("modbusrtu"), rader("installationslista"), rader("bestallning")).rader;
   ut.push({
     id: "bestallningslista", mapp: MAPP.konstruktion, namn: "Beställningslista", format: ["pdf", "word", "excel"],
     tom: !best.length, info: best.length ? st(best.length, "rad", "rader") : "tom",

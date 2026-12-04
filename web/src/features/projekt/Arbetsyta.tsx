@@ -396,7 +396,9 @@ export function Arbetsyta({ projektId, flik, mig, hamtaToken, onFlik, onTillbaka
   const riskVariant = vald?.flik.risk;
   const listId = vald?.flik.lista ?? (riskVariant ? `risk-${riskVariant}`
     : aktivKontroll ? `kontroll-${aktivKontroll.id}`
-    : flik === "kraftberakning" && valtSkap ? `kraft-${valtSkap}` : undefined);
+    : flik === "kraftberakning" && valtSkap ? `kraft-${valtSkap}`
+    // Beställningslistans egna produkter visas i listmotorn under den uträknade listan.
+    : flik === "bestallningslista" ? "bestallning" : undefined);
   const textNyckel = vald?.flik.text ?? (vald?.flik.risk ? `risk-${vald.flik.risk}`
     : flik === "teknisk-beskrivning" || flik === "projekteringsintyg" || flik === "egenkontrollplan" ? flik
     // Projekteringsegenkontrollen visar projekteringsledare och projektör från projekteringsintyget.
@@ -407,7 +409,7 @@ export function Arbetsyta({ projektId, flik, mig, hamtaToken, onFlik, onTillbaka
     : listId ? listId
     : flik === "placeringsritningar" ? "egenkontroll,installationslista"
     : flik === "hinder" ? "forhinder,hinder"
-    : flik === "bestallningslista" ? "modbusrtu" : "";
+    : flik === "bestallningslista" ? "modbusrtu,installationslista,bestallning" : "";
   useEffect(() => {
     for (const id of behovdaListor.split(",").filter(Boolean)) {
       if (hamtadeListor.current.has(id)) continue;
@@ -790,7 +792,8 @@ export function Arbetsyta({ projektId, flik, mig, hamtaToken, onFlik, onTillbaka
         {flik === "bestallningslista" && vald && (
           <BestallningslistaVy
             grupp={vald.grupp.namn} rubrik={vald.flik.namn} projekt={projekt} komponenter={komponenter}
-            skap={skapLista} gateways={listor.modbusrtu} visaMeddelande={visaMeddelande}
+            skap={skapLista} gateways={listor.modbusrtu} installation={listor.installationslista} egna={listor.bestallning}
+            egnaLista={listVy(true)} visaMeddelande={visaMeddelande}
           />
         )}
         {kontrollTyp && vald && (

@@ -180,6 +180,8 @@ public static class Listdefinitioner
                 K("signaltyp", "Signaltyp"),
                 K("kabeltyp", "Kabeltyp"),
                 new("langd", "Längd (m)", Mono: true),
+                // Kabeltyp med två kablar ("A + B"): Längd gäller A och Längd 2 gäller B. Tomt = samma längd som A.
+                new("langd2", "Längd 2 (m)", Mono: true, Bredd: 80),
                 K("anslutsTill", "Från", mono: true),
                 K("komponenttyp", "Till"),
                 K("placering", "Placering"),
@@ -349,6 +351,19 @@ public static class Listdefinitioner
                 new("hanterad", "Hanterad", "kryss", SatterDatum: "datum", SatterSign: "sign"),
                 new("datum", "Datum", "datum"),
                 new("sign", "Sign.", Mono: true, Bredd: 52),
+            ]),
+
+        // Beställningslistans egna rader: material som inte är komponenter (kablar, dosor, fästmaterial …).
+        new("bestallning", "Egna produkter", "Konstruktion",
+            "Material som inte är komponenter, t.ex. kopplingsdosor, skruv och fästmaterial. Raderna läggs till i beställningslistan. Skriv i Underlag hur antalet räknats, så går det att räkna om.",
+            Kopplad: false,
+            Kolumner:
+            [
+                new("artikel", "Beskrivning", Bredd: 240),
+                new("produkt", "Produkt / artikelnr", Bredd: 240),
+                new("antal", "Antal", Mono: true, Bredd: 80),
+                new("enhet", "Enhet", "val", ["st", "m", "förp", "rulle"], Standard: "st", Bredd: 80),
+                new("underlag", "Underlag", Fyll: true),
             ]),
 
         new("ata", "ÄTA-lista", "Projektering",
