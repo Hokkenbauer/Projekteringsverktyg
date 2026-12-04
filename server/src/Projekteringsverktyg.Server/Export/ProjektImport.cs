@@ -130,6 +130,11 @@ public static partial class ProjektImport
             rapport.Add($"{komponenter.Count} komponenter ({komponenter.Sum(k => Signaler.Las(k).Count)} I/O-punkter)");
 
             // ---- Listor (egenkontroll, skyltlista, kontroller, kraftberäkningar …) ----
+            // En listrad får bara peka på en komponent som följer med i exporten. Pekar den på en komponent som
+            // saknas (t.ex. borttagen eller från ett annat projekt) läses raden in utan koppling, annars stoppar databasen hela importen.
+            var komponentIdn = komponenter.Select(k => k.Id).ToHashSet();
+            var utanKomponent = 0;
+            var listradIdn = new HashSet<(string, Guid)>();
             var antalRader = 0;
             if (listorEl.ValueKind == JsonValueKind.Object)
                 foreach (var l in listorEl.EnumerateObject())
@@ -138,14 +143,23 @@ public static partial class ProjektImport
                         var data = new Dictionary<string, string>();
                         if (e.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Object)
                             foreach (var f in d.EnumerateObject()) data[f.Name] = Byt(f.Value.ValueKind == JsonValueKind.String ? f.Value.GetString() : f.Value.GetRawText());
+                        var lista = Byt(l.Name);
+                        var komponentId = BytId(e, "komponentId");
+                        if (komponentId is Guid kid && (!komponentIdn.Contains(kid) || !listradIdn.Add((lista, kid))))
+                        {
+                            komponentId = null;
+                            utanKomponent++;
+                        }
                         db.ListRader.Add(new ListRad
                         {
-                            Id = BytId(e, "id") ?? Guid.NewGuid(), ProjektId = projektId, Lista = Byt(l.Name), KomponentId = BytId(e, "komponentId"),
+                            Id = BytId(e, "id") ?? Guid.NewGuid(), ProjektId = projektId, Lista = lista, KomponentId = komponentId,
                             Data = JsonSerializer.Serialize(data), Ordning = Int(e, "ordning"), AndradAv = Str(e, "andradAv") is { Length: > 0 } a ? a : av.Namn,
                         });
                         antalRader++;
                     }
             rapport.Add($"{antalRader} listrader");
+            if (utanKomponent > 0)
+                varningar.Add($"{utanKomponent} listrader pekade på en komponent som inte finns i exporten (eller fanns två gånger i samma lista) och lästes in utan koppling till komponent.");
 
             // ---- Kontroller, apparatskåp, dokument, att göra ----
             foreach (var e in Arr(rot, "kontroller"))
