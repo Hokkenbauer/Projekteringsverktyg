@@ -106,7 +106,8 @@ export function SignalDialog({ komponent, lasläge, onStang, onSpara }: Props) {
         <datalist key={t} id={`funk-${t}`}>{f.map((x) => <option key={x} value={x} />)}</datalist>
       ))}
       <p className="dampad liten">
-        DO och AO skrivs som DU och AU. Funktionen föreslås efter typ och kan ändras fritt. Signalnamnet används i Signallistan,
+        DO och AO skrivs som DU och AU. <b>Prefab</b> = signal i prefabricerad utrustning (t.ex. aggregatets egen styr) som inte
+        kopplas till vårt skåp; den syns i Signallistan men tar inte plats i modulbeläggningen. Funktionen föreslås efter typ och kan ändras fritt. Signalnamnet används i Signallistan,
         funktionstexter och modulbeläggning.
       </p>
     </Dialog>

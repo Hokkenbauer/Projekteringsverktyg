@@ -4,10 +4,20 @@ import { api, ApiFel, laddaNer, skicka } from "../../lib/api";
 import type { Komponent, Korttyp, ModulKort, Modulbelaggning, Projekt, Skap } from "../../lib/typer";
 import { Dialog } from "../../shell/Dialog";
 import { skrivUtBlock, type Block, type BlockDokument } from "../../lib/dokumentBlock";
+import { arPrefab, sammanfatta } from "../../lib/signaler";
 
 const MAX_MA = 2000;
 const tal = (v: number | undefined) => (Number.isFinite(v) ? v! : 0).toLocaleString("sv-SE", { maximumFractionDigits: 3 });
 const nyttId = () => Math.random().toString(36).slice(2, 10);
+
+/**
+ * Komponentens I/O till skåpet, utan Prefab (signaler i prefabricerad utrustning kopplas inte till vårt skåp).
+ * Tom text = komponenten har ingen I/O som ska in i modulbeläggningen.
+ */
+export function skapetsIo(k: Komponent): string {
+  if (!k.signaler.length) return k.signaltyp.trim();
+  return sammanfatta(k.signaler.filter((s) => !arPrefab(s)));
+}
 
 export function lasModuler(json: string): Modulbelaggning {
   try {
@@ -72,7 +82,7 @@ type Props = {
 
 /**
  * Modulbeläggning, som i dagens program: CPU1 först, sedan I/O-kort (M1, M2 …) i placeringsordning.
- * Signaler (komponenter med signaltyp) dras från listan till vänster till en kanal. Kopplad kanal blir grön,
+ * Signaler (komponenter med signaltyp, utom Prefab) dras från listan till vänster till en kanal. Kopplad kanal blir grön,
  * samma komponent på flera kanaler (i vilket skåp som helst) blir röd. Total bredd och ström räknas löpande
  * mot 2000 mA per PLC. Kanalerna pekar bara på komponentens Id; beteckning, typ och beskrivning hämtas
  * alltid från Komponenter.
@@ -162,13 +172,13 @@ export function ModulbelaggningVy({ projektId, projekt, skap, allaSkap, komponen
   }, [allaSkap, skap.id, m]);
 
   const signaler = useMemo(() => komponenter
-    .filter((k) => k.signaltyp.trim())
-    .map((k) => ({ k, anvand: (anvandning.get(k.id) ?? 0) > 0 }))
+    .map((k) => ({ k, io: skapetsIo(k), anvand: (anvandning.get(k.id) ?? 0) > 0 }))
+    .filter((s) => s.io)
     .sort((a, b) => Number(a.anvand) - Number(b.anvand) || a.k.beteckning.localeCompare(b.k.beteckning, "sv", { numeric: true })),
   [komponenter, anvandning]);
   const q = sok.trim().toLowerCase();
   const synliga = signaler.filter((s) => (visa === "alla" || (visa === "okopplade" ? !s.anvand : s.anvand))
-    && (!q || s.k.beteckning.toLowerCase().includes(q) || s.k.signaltyp.toLowerCase().includes(q) || s.k.beskrivning.toLowerCase().includes(q)));
+    && (!q || s.k.beteckning.toLowerCase().includes(q) || s.io.toLowerCase().includes(q) || s.k.beskrivning.toLowerCase().includes(q)));
   const okopplade = signaler.filter((s) => !s.anvand).length;
 
   // ---- Kort ----
@@ -236,7 +246,7 @@ export function ModulbelaggningVy({ projektId, projekt, skap, allaSkap, komponen
         <label className="kryssrad"><input type="checkbox" checked={visa === "kopplade"} onChange={(e) => setVisa(e.target.checked ? "kopplade" : "alla")} /> Visa endast kopplade</label>
         <div className="dampad liten">{okopplade} av {signaler.length} okopplade</div>
         <ul className="signallista">
-          {synliga.map(({ k, anvand }) => (
+          {synliga.map(({ k, io, anvand }) => (
             <li
               key={k.id} draggable={!lasläge} className={anvand ? "anvand" : undefined}
               onDragStart={(e) => { e.dataTransfer.setData("text/komponent", k.id); e.dataTransfer.effectAllowed = "copyMove"; }}
@@ -244,10 +254,10 @@ export function ModulbelaggningVy({ projektId, projekt, skap, allaSkap, komponen
             >
               {anvand && <span aria-label="kopplad">✓</span>}
               <span className="mono">{k.beteckning || "(utan beteckning)"}</span>
-              <span className="dampad">{k.signaltyp}</span>
+              <span className="dampad">{io}</span>
             </li>
           ))}
-          {signaler.length === 0 && <li className="dampad">Inga komponenter med signaltyp. Fyll i Signaltyp i Komponenter.</li>}
+          {signaler.length === 0 && <li className="dampad">Inga komponenter med I/O till skåpet. Fyll i I/O i Komponenter (Prefab räknas inte).</li>}
         </ul>
       </aside>
 

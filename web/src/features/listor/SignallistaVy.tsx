@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DataGrid, type Blink, type Kolumn } from "../../grid/DataGrid";
-import { FUNKTIONER, TYPER, sammanfatta, signalnamn, type Signal } from "../../lib/signaler";
+import { FUNKTIONER, TYPER, arPrefab, sammanfatta, signalnamn, type Signal } from "../../lib/signaler";
 import type { Komponent, Projekt } from "../../lib/typer";
 import { skrivUtBlock, type BlockDokument } from "../../lib/dokumentBlock";
 import { utskriftDokument } from "../../lib/utskrift";
@@ -20,11 +20,32 @@ export function signalRader(komponenter: Komponent[]): Rad[] {
   }))).sort((a, b) => a.signalnamn.localeCompare(b.signalnamn, "sv", { numeric: true }));
 }
 
-export function signallistaDokument(komponenter: Komponent[], projekt: Projekt | null): BlockDokument {
-  const rader = signalRader(komponenter);
-  const antalPerTyp = sammanfatta(rader.map((r) => ({ id: r.id, typ: r.typ, funktion: "", beskrivning: "" })));
+/** Vilka signaler som visas: alla, bara de som kopplas till vårt skåp, eller bara Prefab. */
+export type SignalUrval = "alla" | "skap" | "prefab";
+
+const URVAL: [SignalUrval, string][] = [["alla", "Alla signaler"], ["skap", "Utan Prefab"], ["prefab", "Bara Prefab"]];
+const URVAL_NYCKEL = "pv.signallista.urval";
+
+const iUrval = (urval: SignalUrval) => (r: { typ: string }) =>
+  urval === "alla" || (urval === "prefab" ? arPrefab(r) : !arPrefab(r));
+
+/**
+ * "120 signaler: 40×DI, 30×DU … + 12 Prefab (i prefabricerad utrustning, inte kopplade till vårt skåp)".
+ * Prefab räknas för sig så att antalet till skåpet syns direkt.
+ */
+export function signalSummering(rader: { id: string; typ: string }[]): string {
+  const skap = rader.filter((r) => !arPrefab(r));
+  const prefab = rader.length - skap.length;
+  const delar: string[] = [];
+  if (skap.length) delar.push(`${skap.length} signaler till skåpet: ${sammanfatta(skap.map((r) => ({ id: r.id, typ: r.typ, funktion: "", beskrivning: "" })))}`);
+  if (prefab) delar.push(`${prefab} Prefab (i prefabricerad utrustning, inte kopplade till vårt skåp)`);
+  return delar.join(". ");
+}
+
+export function signallistaDokument(komponenter: Komponent[], projekt: Projekt | null, urval: SignalUrval = "alla"): BlockDokument {
+  const rader = signalRader(komponenter).filter(iUrval(urval));
   return utskriftDokument("Signallista (I/O)", projekt, {
-    typ: "tabell", sammanfattning: `${rader.length} signaler: ${antalPerTyp}`,
+    typ: "tabell", sammanfattning: signalSummering(rader),
     kolumner: ["Nr", "Signalnamn", "Typ", "Beskrivning", "Komponenttyp", "Ansluts till"],
     bredder: [5, 26, 8, 30, 17, 14],
     rader: rader.map((r, i) => [String(i + 1), r.signalnamn, r.typ, r.beskrivning, r.komponenttyp, r.anslutsTill]),
@@ -48,6 +69,13 @@ type Props = {
  */
 export function SignallistaVy({ komponenter, projekt, blinkar, lasläge, onAndra, onExcel, onInfo, fokusId }: Props) {
   const rader: Rad[] = useMemo(() => signalRader(komponenter), [komponenter]);
+  const [urval, setUrvalState] = useState<SignalUrval>(() => {
+    try { const v = localStorage.getItem(URVAL_NYCKEL); if (v === "skap" || v === "prefab") return v; } catch { /* */ }
+    return "alla";
+  });
+  const setUrval = (v: SignalUrval) => { setUrvalState(v); try { localStorage.setItem(URVAL_NYCKEL, v); } catch { /* */ } };
+  const filtrera = useMemo(() => (urval === "alla" ? undefined : iUrval(urval)), [urval]);
+  const antalPrefab = rader.filter(arPrefab).length;
 
   const alla = [...new Set(Object.values(FUNKTIONER).flat())];
   const kolumner: Kolumn<Rad>[] = [
@@ -67,8 +95,8 @@ export function SignallistaVy({ komponenter, projekt, blinkar, lasläge, onAndra
     onAndra(k, "signaler", JSON.stringify(lista));
   };
 
-  const antalPerTyp = sammanfatta(rader.map((r) => ({ id: r.id, typ: r.typ, funktion: "", beskrivning: "" })));
-  const skriv = () => skrivUtBlock(signallistaDokument(komponenter, projekt));
+  const summering = signalSummering(rader);
+  const skriv = () => skrivUtBlock(signallistaDokument(komponenter, projekt, urval));
 
   return (
     <>
@@ -76,20 +104,28 @@ export function SignallistaVy({ komponenter, projekt, blinkar, lasläge, onAndra
       <div className="rubrikrad">
         <h1>Signallista (I/O)</h1>
         <div className="knappar">
+          <label className="dampad">Visa{" "}
+            <select value={urval} onChange={(e) => setUrval(e.target.value as SignalUrval)} aria-label="Visa signaler">
+              {URVAL.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
+          </label>
           <button className="knapp" onClick={skriv}>Skriv ut / PDF</button>
           <button className="knapp" onClick={onExcel}>Exportera till Excel</button>
         </div>
       </div>
       <p className="ingress">
         En rad per I/O-punkt från Komponenter. Signalnamnet är komponentens beteckning och funktionen. Typ, funktion och beskrivning
-        kan ändras här; lägg till eller ta bort I/O i kolumnen I/O i Komponenter.
-        {rader.length > 0 && <> <b>{rader.length} signaler:</b> {antalPerTyp}.</>}
+        kan ändras här; lägg till eller ta bort I/O i kolumnen I/O i Komponenter. Typ <b>Prefab</b> är signaler i prefabricerad
+        utrustning (t.ex. aggregatets egen styr) som inte kopplas till vårt skåp – de räknas för sig och tar inte plats i modulbeläggningen.
+        {rader.length > 0 && <> <b>{summering}.</b></>}
+        {urval !== "alla" && antalPrefab > 0 && <> Utskriften följer valet i Visa.</>}
       </p>
       <DataGrid
         rader={rader}
         kolumner={kolumner}
         sokPlatshallare="Sök signal, komponent eller typ"
         onAndra={andra}
+        filtrera={filtrera}
         blinkar={blinkar.map((b) => ({ ...b, radId: rader.find((r) => r.komponentId === b.radId)?.id ?? b.radId }))}
         lasläge={lasläge}
         onInfo={(r) => onInfo(r.komponentId)}
