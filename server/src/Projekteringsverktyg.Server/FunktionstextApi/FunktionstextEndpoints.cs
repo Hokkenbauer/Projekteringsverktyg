@@ -182,12 +182,13 @@ public static partial class FunktionstextEndpoints
         Path.GetFileNameWithoutExtension(namn.Replace('\\', '/').Split('/')[^1]).Replace('_', ' ').Trim();
 
     /// <summary>
-    /// Fyller i {Dokument} och {Rubrik} i Word-filens sidhuvuden och sidfötter (driftkortets nummer och rubrik när
-    /// en gemensam mall används). Platshållaren ska stå i en och samma textbit i Word. Oförändrad fil om inget finns.
+    /// Fyller i {Dokument} (textens namn, "S81-8-006 LA02"), {Nummer} (första delen, "S81-8-006") och {Rubrik} i Word-filens
+    /// sidhuvuden och sidfötter (driftkortets nummer och rubrik när en gemensam mall används). Platshållaren ska stå i en och samma textbit i Word. Oförändrad fil om inget finns.
     /// </summary>
     public static byte[] Platshallare(byte[] docx, string? dokument, string? rubrik)
     {
-        var varden = new Dictionary<string, string> { ["{Dokument}"] = dokument ?? "", ["{Rubrik}"] = rubrik ?? "" };
+        var nummer = (dokument ?? "").Split(' ', 2)[0];
+        var varden = new Dictionary<string, string> { ["{Dokument}"] = dokument ?? "", ["{Nummer}"] = nummer, ["{Rubrik}"] = rubrik ?? "" };
         using var minne = new MemoryStream();
         minne.Write(docx);
         minne.Position = 0;
@@ -203,8 +204,9 @@ public static partial class FunktionstextEndpoints
                 string xml;
                 using (var st = new StreamReader(zip.GetEntry(namn)!.Open())) xml = st.ReadToEnd();
                 if (!varden.Keys.Any(xml.Contains)) continue;
-                // "{Dokument} – {Rubrik}" utan rubrik blir bara numret.
-                if (string.IsNullOrWhiteSpace(rubrik)) xml = xml.Replace("{Dokument} – {Rubrik}", "{Dokument}");
+                // Utan rubrik blir raden textens namn ("{Nummer}  {Rubrik}" eller "{Dokument} – {Rubrik}").
+                if (string.IsNullOrWhiteSpace(rubrik))
+                    xml = xml.Replace("{Nummer}  {Rubrik}", "{Dokument}").Replace("{Dokument} – {Rubrik}", "{Dokument}");
                 foreach (var (k, v) in varden) xml = xml.Replace(k, global::System.Security.SecurityElement.Escape(v));
                 zip.GetEntry(namn)!.Delete();
                 using var ut = new StreamWriter(zip.CreateEntry(namn, global::System.IO.Compression.CompressionLevel.Optimal).Open());

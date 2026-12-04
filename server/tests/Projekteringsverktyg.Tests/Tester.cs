@@ -571,7 +571,7 @@ public class FunktionstextWordTester
         {
             var e = zip.GetEntry("word/footer1.xml")!;
             string xml; using (var r = new StreamReader(e.Open())) xml = r.ReadToEnd();
-            xml = xml.Replace("</w:ftr>", "<w:p><w:r><w:t>{Dokument} – {Rubrik}</w:t></w:r></w:p></w:ftr>");
+            xml = xml.Replace("</w:ftr>", "<w:p><w:r><w:t>{Dokument} – {Rubrik}</w:t></w:r></w:p><w:p><w:r><w:t xml:space=\"preserve\">{Nummer}  {Rubrik}</w:t></w:r></w:p></w:ftr>");
             e.Delete();
             using var w = new StreamWriter(zip.CreateEntry("word/footer1.xml").Open()); w.Write(xml);
         }
@@ -585,7 +585,17 @@ public class FunktionstextWordTester
         var utan = FunktionstextEndpoints.Platshallare(word, "S81-8-001 AS001", null);
         using (var z = new System.IO.Compression.ZipArchive(new MemoryStream(utan))) using (var r = new StreamReader(z.GetEntry("word/footer1.xml")!.Open())) fot = r.ReadToEnd();
         Assert.Contains(">S81-8-001 AS001<", fot);
+        // {Nummer} = första delen av namnet; utan rubrik blir raden hela namnet.
+        Assert.Contains(">S81-8-006  Luftbehandling<", Fot(ifylld));
+        Assert.Contains(">S81-8-001 AS001<", Fot(utan));
         Assert.Null(FunktionstextEndpoints.LasMall("inte json"));
+    }
+
+    private static string Fot(byte[] docx)
+    {
+        using var z = new System.IO.Compression.ZipArchive(new MemoryStream(docx));
+        using var r = new StreamReader(z.GetEntry("word/footer1.xml")!.Open());
+        return r.ReadToEnd();
     }
 
     [Fact]

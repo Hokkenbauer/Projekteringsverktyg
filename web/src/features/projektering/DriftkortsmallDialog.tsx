@@ -6,8 +6,8 @@ import { Dialog } from "../../shell/Dialog";
 /**
  * Projektets gemensamma Word-mall för driftkort. Används när en funktionstext saknar egen Word-fil, så att
  * Word-exporten ändå får driftkortets layout (liggande sida, spalter, sidfot med loggor). Mallen syns inte i
- * Projektfiler. I mallens sidfot fylls {Dokument} (textens namn, t.ex. "S81-8-006 LA02") och {Rubrik}
- * (textens rubrik) i vid exporten.
+ * Projektfiler. I mallens sidfot fylls {Nummer} ("S81-8-006"), {Dokument} (textens namn, "S81-8-006 LA02") och
+ * {Rubrik} (textens rubrik) i vid exporten.
  * Sparas som projektdokument av typen "driftkortsmall" (JSON med filnamn och Word-filen i base64).
  */
 const TYP = "driftkortsmall";
@@ -89,8 +89,9 @@ export function DriftkortsmallDialog({ projektId, oppen, lasläge, onStang, visa
       fot={<button className="knapp" onClick={onStang}>Stäng</button>}>
       <p style={{ marginTop: 0 }}>
         Mallen ger Word-utskriften driftkortets layout (liggande sida, spalter och sidfot) för texter som inte har en egen
-        Word-fil. Mallen syns inte under Projektfiler. Skriv <b>{"{Dokument}"}</b> och <b>{"{Rubrik}"}</b> i mallens sidfot där
-        driftkortets nummer och rubrik ska stå – de fylls i från textens namn och rubrik. Status, datum och loggor fylls i från
+        Word-fil. Mallen syns inte under Projektfiler. Skriv <b>{"{Nummer}  {Rubrik}"}</b> i mallens sidfot där driftkortets nummer
+        och rubrik ska stå. {"{Nummer}"} är första delen av textens namn (S81-8-006), {"{Dokument}"} hela namnet och {"{Rubrik}"} textens
+        rubrik (fältet Rubrik i sidfot). Status, datum och loggor fylls i från
         Sidfot för driftkort som vanligt.
       </p>
       <p>
