@@ -760,8 +760,18 @@ public class SignalTester
     [InlineData("M-bus", "M-bus")]
     [InlineData("3 x AI", "3×AI")]
     [InlineData("Givare", "Givare")]
+    [InlineData("2DI prefab 3×Prefab", "2×DI, 4×Prefab")]
     public void Befintlig_signaltyp_tolkas(string text, string sammanfattning) =>
         Assert.Equal(sammanfattning, Signaler.Sammanfatta(Signaler.Tolka(text)));
+
+    [Fact]
+    public void Prefab_ar_egen_signaltyp_med_foreslagna_funktioner()
+    {
+        var s = Signaler.Tolka("DI 2Prefab");
+        Assert.Equal(["DI", "Prefab", "Prefab"], s.Select(x => x.Typ));
+        Assert.Equal(["DRIFT", "DRIFT", "LARM"], s.Select(x => x.Funktion));
+        Assert.Equal("Prefab", Signaler.NormaliseraTyp("PREFAB"));
+    }
 
     [Fact]
     public void Komponent_utan_sparade_IO_far_punkter_ur_signaltyp_med_fasta_id()
