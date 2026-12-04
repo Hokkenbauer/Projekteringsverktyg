@@ -27,6 +27,8 @@ public static class DokumentEndpoints
         [DriftkortApi.DriftkortSidfot.Typ] = "sidfoten för driftkort",
         // Företagsuppgifter, ansvarig och revision i utskrifternas huvud och fot (Projektinformation).
         ["dokumenthuvud"] = "dokumentuppgifterna",
+        // Projektets gemensamma Word-mall för driftkort (Funktionstexter), när en text saknar egen Word-fil.
+        [FunktionstextApi.FunktionstextEndpoints.MallTyp] = "driftkortsmallen",
     };
 
     /// <summary>Känsliga typer (användarnamn och lösenord) som bara projektets projektledare och Admin ser.</summary>

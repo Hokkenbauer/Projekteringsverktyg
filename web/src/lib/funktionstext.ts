@@ -3,7 +3,8 @@
  * En formaterad text börjar med en markering med metadata: <!--pv {"Kalla":"<filId>","System":"VS01"}-->
  * följt av enkel HTML (rubriker, stycken, punktlistor, tabeller, fet/kursiv/understruken).
  */
-export type FtMeta = { Kalla?: string | null; System?: string | null };
+/** Rubrik = driftkortets rubrik i sidfoten ({Rubrik} i projektets driftkortsmall). */
+export type FtMeta = { Kalla?: string | null; System?: string | null; Rubrik?: string | null };
 
 const MARKERING = "<!--pv ";
 

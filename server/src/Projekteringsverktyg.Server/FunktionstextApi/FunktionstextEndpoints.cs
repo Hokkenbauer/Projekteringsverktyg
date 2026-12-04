@@ -111,20 +111,14 @@ public static partial class FunktionstextEndpoints
             if (valda.Count == 0) return Fel("Inga funktionstexter att skriva ut.");
             var forsta = valda[0];
             var (meta0, _) = WordHtml.Dela(forsta.Data);
-            byte[]? mall = null;
-            if (Guid.TryParse(meta0.Kalla, out var filId))
-            {
-                var fil = await db.Filer.AsNoTracking().FirstOrDefaultAsync(f => f.Id == filId && f.ProjektId == projektId, ct);
-                if (fil is not null)
-                {
-                    await using var st = await lagring.OppnaAsync(fil.BlobNamn, ct);
-                    if (st is not null) { using var m = new MemoryStream(); await st.CopyToAsync(m, ct); mall = m.ToArray(); }
-                }
-            }
+            var mall = await MallAsync(db, lagring, projektId, meta0, ct);
             var html = string.Join("<p><br data-w=\"page\"/></p>", valda.Select(d => WordHtml.Dela(d.Data).Html));
             byte[] word;
             try { word = WordHtml.TillWord(html, mall); }
             catch (InvalidDataException e) { return Fel(e.Message); }
+            word = valda.Count == 1
+                ? Platshallare(word, DokumentNamn(forsta.Namn), meta0.Rubrik)
+                : Platshallare(word, "", "");
             word = await DriftkortApi.DriftkortSidfot.TillampaAsync(db, projektId, word, ct);
             var projekt = await db.Projekt.AsNoTracking().Where(p => p.Id == projektId).Select(p => new { p.Nummer, p.Namn }).FirstOrDefaultAsync(ct);
             var namn = valda.Count == 1 ? forsta.Namn : $"Funktionstexter {projekt?.Nummer} {projekt?.Namn}".Trim();
@@ -139,7 +133,20 @@ public static partial class FunktionstextEndpoints
     public static async Task<byte[]> TillWordAsync(PvDbContext db, IFilLagring lagring, Guid projektId, ProjektDokument d, CancellationToken ct)
     {
         var (meta, html) = WordHtml.Dela(d.Data);
-        byte[]? mall = null;
+        var mall = await MallAsync(db, lagring, projektId, meta, ct);
+        return Platshallare(WordHtml.TillWord(html, mall), DokumentNamn(d.Namn), meta.Rubrik);
+    }
+
+    /// <summary>Projektdokumentet med projektets gemensamma Word-mall för driftkort (JSON: namn och Word-filen i base64).</summary>
+    public const string MallTyp = "driftkortsmall";
+    public sealed record Driftkortsmall(string? Namn, string? Data);
+
+    /// <summary>
+    /// Mallen för en text: textens egen Word-fil (Kalla) om den finns, annars projektets gemensamma driftkortsmall,
+    /// annars null (verktygets enkla standardmall).
+    /// </summary>
+    public static async Task<byte[]?> MallAsync(PvDbContext db, IFilLagring lagring, Guid projektId, WordHtml.Meta meta, CancellationToken ct)
+    {
         if (Guid.TryParse(meta.Kalla, out var filId))
         {
             var fil = await db.Filer.AsNoTracking().FirstOrDefaultAsync(f => f.Id == filId && f.ProjektId == projektId, ct);
@@ -150,11 +157,63 @@ public static partial class FunktionstextEndpoints
                 {
                     using var m = new MemoryStream();
                     await s.CopyToAsync(m, ct);
-                    mall = m.ToArray();
+                    return m.ToArray();
                 }
             }
         }
-        return WordHtml.TillWord(html, mall);
+        var data = await db.Dokument.AsNoTracking().Where(x => x.ProjektId == projektId && x.Typ == MallTyp)
+            .OrderBy(x => x.Skapad).Select(x => x.Data).FirstOrDefaultAsync(ct);
+        return LasMall(data);
+    }
+
+    public static byte[]? LasMall(string? data)
+    {
+        if (string.IsNullOrWhiteSpace(data)) return null;
+        try
+        {
+            var m = global::System.Text.Json.JsonSerializer.Deserialize<Driftkortsmall>(data, new global::System.Text.Json.JsonSerializerOptions(global::System.Text.Json.JsonSerializerDefaults.Web));
+            return string.IsNullOrWhiteSpace(m?.Data) ? null : Convert.FromBase64String(m.Data);
+        }
+        catch (Exception e) when (e is global::System.Text.Json.JsonException or FormatException) { return null; }
+    }
+
+    /// <summary>"S81-8-006_LA02.docx" → "S81-8-006 LA02" (för {Dokument} i mallens sidfot).</summary>
+    public static string DokumentNamn(string namn) =>
+        Path.GetFileNameWithoutExtension(namn.Replace('\\', '/').Split('/')[^1]).Replace('_', ' ').Trim();
+
+    /// <summary>
+    /// Fyller i {Dokument} och {Rubrik} i Word-filens sidhuvuden och sidfötter (driftkortets nummer och rubrik när
+    /// en gemensam mall används). Platshållaren ska stå i en och samma textbit i Word. Oförändrad fil om inget finns.
+    /// </summary>
+    public static byte[] Platshallare(byte[] docx, string? dokument, string? rubrik)
+    {
+        var varden = new Dictionary<string, string> { ["{Dokument}"] = dokument ?? "", ["{Rubrik}"] = rubrik ?? "" };
+        using var minne = new MemoryStream();
+        minne.Write(docx);
+        minne.Position = 0;
+        var nagot = false;
+        try
+        {
+            using var zip = new global::System.IO.Compression.ZipArchive(minne, global::System.IO.Compression.ZipArchiveMode.Update, leaveOpen: true);
+            var delar = zip.Entries.Select(e => e.FullName)
+                .Where(n => (n.StartsWith("word/footer", StringComparison.Ordinal) || n.StartsWith("word/header", StringComparison.Ordinal)) && n.EndsWith(".xml", StringComparison.Ordinal))
+                .ToList();
+            foreach (var namn in delar)
+            {
+                string xml;
+                using (var st = new StreamReader(zip.GetEntry(namn)!.Open())) xml = st.ReadToEnd();
+                if (!varden.Keys.Any(xml.Contains)) continue;
+                // "{Dokument} – {Rubrik}" utan rubrik blir bara numret.
+                if (string.IsNullOrWhiteSpace(rubrik)) xml = xml.Replace("{Dokument} – {Rubrik}", "{Dokument}");
+                foreach (var (k, v) in varden) xml = xml.Replace(k, global::System.Security.SecurityElement.Escape(v));
+                zip.GetEntry(namn)!.Delete();
+                using var ut = new StreamWriter(zip.CreateEntry(namn, global::System.IO.Compression.CompressionLevel.Optimal).Open());
+                ut.Write(xml);
+                nagot = true;
+            }
+        }
+        catch (InvalidDataException) { return docx; }
+        return nagot ? minne.ToArray() : docx;
     }
 
     /// <summary>"VS01 Driftkort.docx" → VS01.</summary>

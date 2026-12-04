@@ -551,6 +551,44 @@ public class FunktionstextWordTester
     }
 
     [Fact]
+    public void Rubrik_i_metadata_foljer_med()
+    {
+        var sparad = WordHtml.MedMeta("<p>x</p>", new WordHtml.Meta(null, "LA02", "Luftbehandling klassrum"));
+        var (m, _) = WordHtml.Dela(sparad);
+        Assert.Null(m.Kalla);
+        Assert.Equal("Luftbehandling klassrum", m.Rubrik);
+        var (gammal, _) = WordHtml.Dela("<!--pv {\"Kalla\":\"abc\",\"System\":\"VS01\"}--><p>x</p>");
+        Assert.Null(gammal.Rubrik);
+    }
+
+    [Fact]
+    public void Gemensam_mall_far_dokumentnummer_och_rubrik_i_sidfoten()
+    {
+        var mall = WordHtml.TillWord("<p>Mall</p>", null);
+        // Lägg platshållare i mallens sidfot.
+        var ms = new MemoryStream(); ms.Write(mall);
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var e = zip.GetEntry("word/footer1.xml")!;
+            string xml; using (var r = new StreamReader(e.Open())) xml = r.ReadToEnd();
+            xml = xml.Replace("</w:ftr>", "<w:p><w:r><w:t>{Dokument} – {Rubrik}</w:t></w:r></w:p></w:ftr>");
+            e.Delete();
+            using var w = new StreamWriter(zip.CreateEntry("word/footer1.xml").Open()); w.Write(xml);
+        }
+        var json = System.Text.Json.JsonSerializer.Serialize(new { namn = "Driftkortsmall.docx", data = Convert.ToBase64String(ms.ToArray()) });
+        var mallBytes = FunktionstextEndpoints.LasMall(json);
+        Assert.NotNull(mallBytes);
+        var word = WordHtml.TillWord("<p>Text</p>", mallBytes);
+        var ifylld = FunktionstextEndpoints.Platshallare(word, FunktionstextEndpoints.DokumentNamn("S81-8-006_LA02.docx"), "Luftbehandling");
+        string fot; using (var z = new System.IO.Compression.ZipArchive(new MemoryStream(ifylld))) using (var r = new StreamReader(z.GetEntry("word/footer1.xml")!.Open())) fot = r.ReadToEnd();
+        Assert.Contains("S81-8-006 LA02 – Luftbehandling", fot);
+        var utan = FunktionstextEndpoints.Platshallare(word, "S81-8-001 AS001", null);
+        using (var z = new System.IO.Compression.ZipArchive(new MemoryStream(utan))) using (var r = new StreamReader(z.GetEntry("word/footer1.xml")!.Open())) fot = r.ReadToEnd();
+        Assert.Contains(">S81-8-001 AS001<", fot);
+        Assert.Null(FunktionstextEndpoints.LasMall("inte json"));
+    }
+
+    [Fact]
     public void Tabell_skapad_i_verktyget_blir_Arial_8_med_fet_rubrik_och_icke_fet_data()
     {
         var html = "<table data-pv=\"rubrik\"><tr><td><p>Komponent</p></td><td><p>Inställning</p></td></tr></table><p></p>" +

@@ -25,7 +25,8 @@ public static partial class WordHtml
     /// <summary>Markering först i en funktionstext som är formaterad (HTML). Äldre texter är ren text.</summary>
     public const string Markering = "<!--pv ";
 
-    public sealed record Meta(string? Kalla, string? System);
+    /// <summary>Kalla = filen som är mall vid export, System = systemet, Rubrik = driftkortets rubrik i sidfoten ({Rubrik} i mallen).</summary>
+    public sealed record Meta(string? Kalla, string? System, string? Rubrik = null);
 
     public static string MedMeta(string html, Meta meta) =>
         Markering + global::System.Text.Json.JsonSerializer.Serialize(meta) + "-->" + html;

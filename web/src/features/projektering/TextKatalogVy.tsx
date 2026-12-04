@@ -9,6 +9,7 @@ import type { Komponent, Projekt, ProjektDokument } from "../../lib/typer";
 import { skrivUt } from "../../lib/utskrift";
 import { Dialog } from "../../shell/Dialog";
 import { RikEditor } from "./RikEditor";
+import { DriftkortsmallDialog } from "./DriftkortsmallDialog";
 
 type Mall = { namn: string; text: string };
 type Rubrik = { namn: string; mallar: Mall[] };
@@ -46,6 +47,7 @@ export function TextKatalogVy(p: Props) {
   const kat = useKatalog<TextKatalog>(p.lage, TOM);
   const [sparade, setSparade] = useState<ProjektDokument[] | null>(ft ? null : []);
   const [sidfotOppen, setSidfotOppen] = useState(false);
+  const [mallOppen, setMallOppen] = useState(false);
   const [val, setVal] = useState<Val>(null);
   const [text, setText] = useState("");
   const [mallNamn, setMallNamn] = useState("");
@@ -336,6 +338,9 @@ export function TextKatalogVy(p: Props) {
           {ft && (
             <button className="knapp" onClick={() => setSidfotOppen(true)} title="Status, datum, namn och loggor i sidfoten – gemensamt för projektets driftkort och Word-exporter">Sidfot för driftkort…</button>
           )}
+          {ft && (
+            <button className="knapp" onClick={() => setMallOppen(true)} title="Gemensam Word-mall för driftkort, för texter som inte har en egen Word-fil">Driftkortsmall…</button>
+          )}
           {ft && !p.lasläge && (
             <button className="knapp" disabled={importerar} onClick={() => importFil.current?.click()} title="Färdiga funktionstexter eller driftkort i Word (.docx). Varje fil blir en text i projektet, kopplad till sitt system.">
               {importerar ? `Importerar${importStatus}…` : "Importera Word…"}
@@ -456,6 +461,14 @@ export function TextKatalogVy(p: Props) {
                     <button className="knapp fara" onClick={() => void taBortMall()}>Ta bort ur katalogen</button>
                   </>
                 )}
+                {val.typ === "sparad" && arFormaterad(text) && (
+                  <label className="liten" title="Driftkortets rubrik i sidfoten ({Rubrik} i driftkortsmallen)">
+                    Rubrik i sidfot{" "}
+                    <input className="rubrikfalt" value={dela(text).meta.Rubrik ?? ""} readOnly={p.lasläge} placeholder="t.ex. Luftbehandling klassrum"
+                      onChange={(e) => { const { meta, html } = dela(text); andraText(sattIhop({ ...meta, Rubrik: e.target.value || null }, html)); }}
+                      onBlur={() => void lamna()} />
+                  </label>
+                )}
                 {val.typ === "sparad" && !p.lasläge && (
                   <>
                     <button className="knapp" onClick={() => void bytNamn()}>Byt namn</button>
@@ -535,6 +548,10 @@ export function TextKatalogVy(p: Props) {
             ))}
           </div>
         </Dialog>
+      )}
+      {ft && (
+        <DriftkortsmallDialog projektId={p.projektId} oppen={mallOppen} lasläge={p.lasläge}
+          visaMeddelande={p.visaMeddelande} onStang={() => setMallOppen(false)} />
       )}
       {ft && (
         <DriftkortSidfotDialog
