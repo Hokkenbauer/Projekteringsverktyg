@@ -17,8 +17,9 @@ public static partial class Signaler
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public const int MaxAntal = 200;
 
-    /// <summary>Typerna i sorteringsordning. Samma förkortningar som Ritbordets I/O-rader.</summary>
-    public static readonly string[] Typer = ["DI", "DU", "AI", "AU", "Modbus RTU", "Modbus TCP", "M-bus", "SIOX", "BACnet", "KNX", "DALI"];
+    /// <summary>Typerna i sorteringsordning. Samma förkortningar som Ritbordets I/O-rader.
+    /// Prefab = punkten finns i prefabricerad utrustning (leverantörens egen styrning) och kopplas inte till vårt skåp.</summary>
+    public static readonly string[] Typer = ["DI", "DU", "AI", "AU", "Modbus RTU", "Modbus TCP", "M-bus", "SIOX", "BACnet", "KNX", "DALI", "Prefab"];
 
     /// <summary>Förslag på funktion per typ. Nya punkter får första förslaget som inte redan används på komponenten.</summary>
     public static readonly Dictionary<string, string[]> Funktioner = new()
@@ -124,10 +125,11 @@ public static partial class Signaler
             "BACNET" => "BACnet",
             "KNX" => "KNX",
             "DALI" => "DALI",
+            "PREFAB" => "Prefab",
             _ => null,
         };
     }
 
-    [GeneratedRegex(@"(?<![A-ZÅÄÖ])(?:(?<antal>\d{1,2})\s*[X×*]?\s*)?(?<typ>MODBUS[\s_-]*RTU|MODBUS[\s_-]*TCP|MODBUS|M[\s_-]?BUS|SIOX|BACNET|KNX|DALI|RTU|TCP|DI|DO|DU|AI|AO|AU)(?![A-ZÅÄÖ])")]
+    [GeneratedRegex(@"(?<![A-ZÅÄÖ])(?:(?<antal>\d{1,2})\s*[X×*]?\s*)?(?<typ>MODBUS[\s_-]*RTU|MODBUS[\s_-]*TCP|MODBUS|M[\s_-]?BUS|SIOX|BACNET|KNX|DALI|PREFAB|RTU|TCP|DI|DO|DU|AI|AO|AU)(?![A-ZÅÄÖ])")]
     private static partial Regex TypRegex();
 }

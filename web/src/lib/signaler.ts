@@ -4,10 +4,10 @@
  */
 export type Signal = { id: string; typ: string; funktion: string; beskrivning: string };
 
-export const TYPER = ["DI", "DU", "AI", "AU", "Modbus RTU", "Modbus TCP", "M-bus", "SIOX", "BACnet", "KNX", "DALI"];
+export const TYPER = ["DI", "DU", "AI", "AU", "Modbus RTU", "Modbus TCP", "M-bus", "SIOX", "BACnet", "KNX", "DALI", "Prefab"];
 
-/** Snabbknappar i I/O-rutan. */
-export const SNABBTYPER = ["DI", "DU", "AI", "AU", "Modbus RTU", "Modbus TCP", "M-bus"];
+/** Snabbknappar i I/O-rutan. Prefab = punkten ingår i prefabricerad utrustning och kopplas inte till vårt skåp. */
+export const SNABBTYPER = ["DI", "DU", "AI", "AU", "Modbus RTU", "Modbus TCP", "M-bus", "Prefab"];
 
 export const FUNKTIONER: Record<string, string[]> = {
   DI: ["DRIFT", "LARM", "INDIKERING", "NIVÅ", "FLÖDE", "SÄKERHET"],
@@ -32,6 +32,7 @@ export function normaliseraTyp(typ: string): string | null {
     case "BACNET": return "BACnet";
     case "KNX": return "KNX";
     case "DALI": return "DALI";
+    case "PREFAB": return "Prefab";
     default: return null;
   }
 }
@@ -46,7 +47,7 @@ export function nastaFunktion(typ: string, befintliga: Signal[]): string {
 export const nySignal = (typ: string, befintliga: Signal[]): Signal =>
   ({ id: nyttId(), typ, funktion: nastaFunktion(typ, befintliga), beskrivning: "" });
 
-const TYP_RE = /(?<![A-ZÅÄÖ])(?:(\d{1,2})\s*[X×*]?\s*)?(MODBUS[\s_-]*RTU|MODBUS[\s_-]*TCP|MODBUS|M[\s_-]?BUS|SIOX|BACNET|KNX|DALI|RTU|TCP|DI|DO|DU|AI|AO|AU)(?![A-ZÅÄÖ])/g;
+const TYP_RE = /(?<![A-ZÅÄÖ])(?:(\d{1,2})\s*[X×*]?\s*)?(MODBUS[\s_-]*RTU|MODBUS[\s_-]*TCP|MODBUS|M[\s_-]?BUS|SIOX|BACNET|KNX|DALI|PREFAB|RTU|TCP|DI|DO|DU|AI|AO|AU)(?![A-ZÅÄÖ])/g;
 
 /** "2DI DU AO RTU" → nya punkter efter de befintliga (som påverkar vilka funktioner som föreslås). */
 export function tolka(text: string, befintliga: Signal[] = []): Signal[] {
