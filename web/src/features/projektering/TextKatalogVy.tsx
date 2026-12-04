@@ -9,6 +9,7 @@ import type { Komponent, Projekt, ProjektDokument } from "../../lib/typer";
 import { skrivUt } from "../../lib/utskrift";
 import { Dialog } from "../../shell/Dialog";
 import { RikEditor } from "./RikEditor";
+import { skrivUtWord } from "../../lib/wordUtskrift";
 import { DriftkortsmallDialog } from "./DriftkortsmallDialog";
 
 type Mall = { namn: string; text: string };
@@ -62,6 +63,9 @@ export function TextKatalogVy(p: Props) {
   const [allaKomponenterOppen, setAllaKomponenterOppen] = useState(false);
   const valRef = useRef(val);
   valRef.current = val;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const versioner = useRef<Record<string, number>>({});
 
   const hamtaSparade = async () => {
     if (!ft) return [];
@@ -79,7 +83,8 @@ export function TextKatalogVy(p: Props) {
       if (v?.typ !== "sparad") return;
       const d = l.find((x) => x.id === v.id);
       if (!d) { setVal(null); setText(""); return; }
-      if (status === "sparat") setText(d.data);
+      versioner.current[d.id] = Math.max(versioner.current[d.id] ?? 0, d.version);
+      if (statusRef.current === "sparat") setText(d.data);
     }).catch(() => undefined);
   }, [p.uppdaterad]);
 
@@ -97,24 +102,39 @@ export function TextKatalogVy(p: Props) {
     })).filter((x) => !s || x.mallar.length > 0);
   }, [rubriker, sok]);
 
-  const sparaNu = async (id: string, data: string) => {
-    const d = sparade?.find((x) => x.id === id);
-    if (!d) return;
-    setStatus("sparar");
-    try {
-      const ny = await api<ProjektDokument>(`/api/projekt/${p.projektId}/dokument/${id}`, { method: "PUT", body: skicka({ data, version: d.version }) });
-      setSparade((l) => l?.map((x) => (x.id === id ? ny : x)) ?? l);
-      setStatus("sparat");
-    } catch (e) {
-      setStatus("osparat");
-      if (e instanceof ApiFel && e.status === 409) {
-        const l = await hamtaSparade();
-        const aktuell = l.find((x) => x.id === id);
-        if (aktuell) setText(aktuell.data);
+  /**
+   * Senaste kända version per text. Sparningen planeras med fördröjning och kan köras med en äldre lista i
+   * minnet; versionen tas därför härifrån, och sparningarna körs en i taget (annars skickar nästa sparning
+   * samma gamla version och servern svarar att någon annan ändrat texten).
+   */
+  useEffect(() => {
+    for (const d of sparade ?? []) versioner.current[d.id] = Math.max(versioner.current[d.id] ?? 0, d.version);
+  }, [sparade]);
+  const sparkedja = useRef<Promise<void>>(Promise.resolve());
+
+  const sparaNu = (id: string, data: string) => {
+    const kor = async () => {
+      const version = versioner.current[id];
+      if (version === undefined) return;
+      setStatus("sparar");
+      try {
+        const ny = await api<ProjektDokument>(`/api/projekt/${p.projektId}/dokument/${id}`, { method: "PUT", body: skicka({ data, version }) });
+        versioner.current[id] = ny.version;
+        setSparade((l) => l?.map((x) => (x.id === id ? ny : x)) ?? l);
         setStatus("sparat");
-        p.visaMeddelande("Någon annan ändrade texten samtidigt. Deras version visas nu; gör om din senaste ändring.");
-      } else p.visaMeddelande(`Kunde inte spara: ${(e as Error).message}`);
-    }
+      } catch (e) {
+        setStatus("osparat");
+        if (e instanceof ApiFel && e.status === 409) {
+          const l = await hamtaSparade();
+          const aktuell = l.find((x) => x.id === id);
+          if (aktuell) { versioner.current[id] = aktuell.version; setText(aktuell.data); }
+          setStatus("sparat");
+          p.visaMeddelande("Någon annan ändrade texten samtidigt. Deras version visas nu; gör om din senaste ändring.");
+        } else p.visaMeddelande(`Kunde inte spara: ${(e as Error).message}`);
+      }
+    };
+    sparkedja.current = sparkedja.current.then(kor, kor);
+    return sparkedja.current;
   };
 
   const andraText = (t: string) => {
@@ -263,6 +283,12 @@ export function TextKatalogVy(p: Props) {
   const escH = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const skrivUtAlla = () => {
     if (!sparade?.length) return;
+    // Formaterade texter (driftkort) skrivs ut som Word-filen: alla i en utskrift, varje text på ny sida.
+    if (ft && sparade.every((d) => arFormaterad(d.data))) {
+      const namn = `Funktionstexter ${[p.projekt?.nummer, p.projekt?.namn].filter(Boolean).join(" ")}`;
+      void lamna().then(() => skrivUtWord(sparade.map((d) => `/api/projekt/${p.projektId}/funktionstexter/${d.id}/word`), namn));
+      return;
+    }
     skrivUt(p.rubrik, p.projekt, { typ: "html", html: sparade.map((d) => `<div class="ftnamn">${escH(d.namn)}</div>${dela(d.data).html}`).join("") });
   };
   // Utskrift i Word utan flödesbilder: en text, några eller alla i en fil, i mallens Word-stil med projektets sidfot.
@@ -282,6 +308,12 @@ export function TextKatalogVy(p: Props) {
     setWordArbetar(false);
   };
   const skrivUtValt = () => {
+    // En sparad funktionstext skrivs ut som Word-filen ser ut (driftkortets layout och sidfot).
+    if (ft && valdSparad && arFormaterad(text)) {
+      const id = valdSparad.id, namn = valdSparad.namn.replace(/\.docx$/i, "");
+      void lamna().then(() => skrivUtWord(`/api/projekt/${p.projektId}/funktionstexter/${id}/word`, namn));
+      return;
+    }
     if (arFormaterad(text)) skrivUt(titel || p.rubrik, p.projekt, { typ: "html", html: dela(text).html });
     else skrivUt(titel || p.rubrik, p.projekt, { typ: "text", text });
   };
@@ -355,7 +387,7 @@ export function TextKatalogVy(p: Props) {
           {ft && !!sparade?.length && p.komponenter && (
             <button className="knapp" onClick={() => setAllaKomponenterOppen(true)} title="Jämför komponenterna i alla projektets texter med Komponenter och lägg till de som saknas">Komponenter ur texterna…</button>
           )}
-          {ft && !!sparade?.length && <button className="knapp" onClick={skrivUtAlla} title="Snabb utskrift från webbläsaren (inte Word-stil)">Skriv ut alla (webb)</button>}
+          {ft && !!sparade?.length && <button className="knapp" onClick={skrivUtAlla} title="Alla texter som utskrift eller PDF, som de ser ut i Word">Skriv ut alla / PDF</button>}
           {p.kanRedigeraKatalog && <button className="knapp" onClick={() => void nyRubrik()}>+ Ny rubrik i katalogen</button>}
         </div>
       </div>
