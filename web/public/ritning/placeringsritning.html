@@ -1421,11 +1421,17 @@ function buildOverlay(){
   if(!f||!ref){svg.innerHTML='';return;}
   const bld=curBld();
   overlayColors();
-  const rooms=ui.doljRum?'':f.rooms.filter(r=>!r.hidden&&!f.hidden&&!bld.hidden).map(r=>{
+  const synligaRum=ui.doljRum?[]:f.rooms.filter(r=>!r.hidden&&!f.hidden&&!bld.hidden);
+  const rooms=synligaRum.map(r=>{
     const cls='roomShape'+(ui.sel&&ui.sel.id===r.id?' sel':'')+(isHit(r,'room')?' hit':'')+(r.done||r.placerad?' done':'');
+    return `<g data-room="${r.id}"><polygon class="${cls}" points="${ptsAttr(r.points)}"/></g>`;
+  }).join('');
+  // Rumsnamnen ritas i skärmkoordinater (som komponenternas beteckningar), inte i den skalade
+  // gruppen #wg. Text med liten teckenstorlek i en kraftigt förstorad grupp rastreras suddigt i
+  // webbläsaren när man zoomar in. Läget räknas om i updateTransform.
+  const rumsnamn=synligaRum.map(r=>{
     const c=centroid(r.points);
-    return `<g data-room="${r.id}"><polygon class="${cls}" points="${ptsAttr(r.points)}"/>`+
-      `<text class="roomLbl rlab${r.done?' done':''}" x="${c[0].toFixed(2)}" y="${c[1].toFixed(2)}" text-anchor="middle" dominant-baseline="central">${esc(r.name)}${r.done?' ✓':''}</text></g>`;
+    return `<g data-room="${r.id}"><text class="roomLbl rlab${r.done?' done':''}" data-wx="${c[0].toFixed(2)}" data-wy="${c[1].toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="12">${esc(r.name)}${r.done?' ✓':''}</text></g>`;
   }).join('');
   const cables=f.cables.filter(c=>{
     const l=f.instLayers.find(x=>x.id===c.layerId);
@@ -1451,7 +1457,7 @@ function buildOverlay(){
       (P.settings.showLabels!==false?`<text x="12" y="4.5" font-size="11">${esc(c.tag)}</text>`:'')+
       `</g></g>`;
   }).join('');
-  svg.innerHTML=`<g id="wg">${rooms}${cables}${junctions}</g><g id="tg"></g><g id="hg"></g><g id="cg">${comps}</g><g id="kg"></g>`;
+  svg.innerHTML=`<g id="wg">${rooms}${cables}${junctions}</g><g id="rlg">${rumsnamn}</g><g id="tg"></g><g id="hg"></g><g id="cg">${comps}</g><g id="kg"></g>`;
   updateTransform();
 }
 function updateTransform(){
@@ -1464,12 +1470,11 @@ function updateTransform(){
     tg.setAttribute('transform',`translate(${view.tx},${view.ty}) scale(${s})`);
     if(ui.poly)polyPreview();
   }
-  // Rumsnamnens kontur (halo) ska vara 3 px på skärmen oavsett zoom. Regeln
-  // "#overlay text{stroke-width:3px}" i stilmallen vinner över ett vanligt
-  // attribut, och rumsnamnen ligger i den skalade gruppen #wg – konturen
-  // växte därför med zoomen och täckte texten (grå klump). Inline-stil
-  // vinner över stilmallen.
-  svg.querySelectorAll('.rlab').forEach(t=>t.style.strokeWidth=(3/s).toFixed(3)+'px');
+  // Rumsnamnen ligger i skärmkoordinater: flytta dem till rummets mitt för aktuell zoom.
+  svg.querySelectorAll('.rlab').forEach(t=>{
+    const p=w2s(+t.dataset.wx,+t.dataset.wy);
+    t.setAttribute('x',p.x.toFixed(1));t.setAttribute('y',p.y.toFixed(1));
+  });
   svg.querySelectorAll('[data-comp]').forEach(g=>{
     const r=findComp(g.dataset.comp);if(!r)return;
     const p=w2s(r.comp.x*ref.w,r.comp.y*ref.h);
